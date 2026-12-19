@@ -9,6 +9,7 @@ import {
   Search,
   ChevronDown,
   Settings,
+  Clock,
   LogOut,
   MessageSquare,
   ShieldAlert,
@@ -30,6 +31,8 @@ import { Workspace, workspaceService } from "../services/workspace.service";
 import { SidebarProps } from "../types/layout";
 import { useAuthContext } from "../context/AuthContext";
 import { SettingsModal } from "../features/settings/SettingsModal";
+import { apiService } from "../services/api.service";
+import { API_ENDPOINTS } from "../services/api.config";
 
 export const Sidebar: React.FC<SidebarProps> = ({
   isSidebarOpen,
@@ -70,6 +73,31 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const { userId, roleId, roleName } = useAuthContext();
   const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
+  const [settingsInitialTab, setSettingsInitialTab] = React.useState<'usage' | 'schedule'>('usage');
+  const [syncScheduleEnabled, setSyncScheduleEnabled] = React.useState(false);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    const checkAccess = async () => {
+      const sessionId = localStorage.getItem("DAgent_session_id");
+      if (!sessionId) {
+        if (!cancelled) setSyncScheduleEnabled(false);
+        return;
+      }
+      try {
+        const res = (await apiService.get(
+          `${API_ENDPOINTS.SYNC_SCHEDULES.ACCESS}?session_id=${encodeURIComponent(sessionId)}`
+        )) as any;
+        if (!cancelled) setSyncScheduleEnabled(Boolean(res?.enabled));
+      } catch {
+        if (!cancelled) setSyncScheduleEnabled(false);
+      }
+    };
+    checkAccess();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedWorkspace]);
 
   const [sidebarWidth, setSidebarWidth] = React.useState(280);
   const isResizing = React.useRef(false);
@@ -812,8 +840,31 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Settings + Logout — fixed at the bottom */}
       <div className="px-3 pb-3 space-y-1 shrink-0 mt-auto border-t border-[var(--border)] pt-3">
         {/* <button className="w-full flex items-center gap-2.5 p-2.5 rounded-xl hover:bg-[var(--surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors duration-200 cursor-pointer"> */}
+        {syncScheduleEnabled && (
+          <button
+            onClick={() => {
+              setSettingsInitialTab('schedule');
+              setIsSettingsOpen(true);
+            }}
+            className="w-full flex items-center gap-2.5 p-2.5 rounded-xl hover:bg-[var(--surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors duration-200 cursor-pointer"
+          >
+            <Clock className="w-4 h-4 shrink-0" />
+            {isSidebarOpen && (
+              <motion.span
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                className="text-sm"
+              >
+                Sync Scheduler
+              </motion.span>
+            )}
+          </button>
+        )}
         <button
-          onClick={() => setIsSettingsOpen(true)}
+          onClick={() => {
+            setSettingsInitialTab('usage');
+            setIsSettingsOpen(true);
+          }}
           className="w-full flex items-center gap-2.5 p-2.5 rounded-xl hover:bg-[var(--surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors duration-200"
         >
           <Settings className="w-4 h-4 shrink-0" />
@@ -848,6 +899,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <SettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
+        initialTab={settingsInitialTab}
       />
     </motion.aside>
   );

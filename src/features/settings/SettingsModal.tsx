@@ -8,6 +8,7 @@ import { API_ENDPOINTS } from '../../services/api.config';
 interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
+  initialTab?: 'usage' | 'schedule';
 }
 
 interface UsageStats {
@@ -36,8 +37,14 @@ interface SyncSchedule {
 
 const DEFAULT_TIME_SLOTS = ['09:00', '21:00', '13:00', '17:00', '06:00', '23:00'];
 
-export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose }) => {
-  const [activeTab, setActiveTab] = useState<'usage' | 'schedule'>('usage');
+export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, initialTab = 'usage' }) => {
+  const [activeTab, setActiveTab] = useState<'usage' | 'schedule'>(initialTab);
+
+  React.useEffect(() => {
+    if (isOpen) {
+      setActiveTab(initialTab);
+    }
+  }, [isOpen, initialTab]);
   const [stats, setStats] = useState<UsageStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -285,31 +292,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
             className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-xl z-50 overflow-hidden"
           >
             <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-800">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('usage')}
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${activeTab === 'usage'
-                      ? 'bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400'
-                      : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
-                    }`}
-                >
+              {activeTab === 'schedule' ? (
+                <div className="flex items-center gap-2 text-base font-semibold text-gray-900 dark:text-white">
+                  <Clock className="w-4 h-4 text-blue-500" />
+                  Sync Scheduler
+                </div>
+              ) : (
+                <h2 className="text-base font-semibold text-gray-900 dark:text-white">
                   Plan & Usage
-                </button>
-                {syncScheduleEnabled && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('schedule')}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${activeTab === 'schedule'
-                        ? 'bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400'
-                        : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
-                      }`}
-                  >
-                    <Clock className="w-4 h-4" />
-                    Sync Schedule
-                  </button>
-                )}
-              </div>
+                </h2>
+              )}
               <button
                 onClick={onClose}
                 className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 dark:text-gray-400 transition-colors"
@@ -371,9 +363,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                 <div className="space-y-5">
                   <div className="flex items-center justify-between bg-gray-50 dark:bg-gray-800/50 rounded-xl p-4 border border-gray-100 dark:border-gray-700">
                     <div>
-                      <div className="text-sm font-medium text-gray-900 dark:text-white">Auto Incremental Sync</div>
+                      <div className="text-sm font-medium text-gray-900 dark:text-white">Auto Sync</div>
                       <div className="text-xs text-gray-500 dark:text-gray-400">
-                        Syncs workspace DBs, Graph, Vector & Summary
+                        Updates data, summaries &amp; charts
                       </div>
                     </div>
                     <button
@@ -435,9 +427,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                           key={idx}
                           className="flex items-center gap-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 px-3 py-2"
                         >
-                          <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
-                            #{idx + 1}
-                          </span>
                           <input
                             type="time"
                             value={timeVal}
@@ -461,7 +450,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose })
                         <div className="flex justify-between">
                           <span>Next Run:</span>
                           <span className="font-medium text-gray-900 dark:text-gray-200">
-                            {new Date(existingSchedule.next_run_at).toLocaleString()}
+                            {new Date(existingSchedule.next_run_at).toLocaleString(undefined, {
+                              day: '2-digit',
+                              month: '2-digit',
+                              year: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              hour12: true,
+                            })}
                           </span>
                         </div>
                       )}
