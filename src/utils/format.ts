@@ -86,6 +86,7 @@ export const formatChatMessage = (text: string, isAssistant: boolean): string =>
       let resultHtml = '';
       let inList = false;
       let inOrderedList = false;
+      let seenFirstNonEmpty = false;
 
       for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
@@ -93,6 +94,23 @@ export const formatChatMessage = (text: string, isAssistant: boolean): string =>
 
         const isBullet = trimmed.startsWith('- ') || trimmed.startsWith('* ') || trimmed.startsWith('• ');
         const isNumbered = /^\d+\.\s/.test(trimmed);
+
+        if (trimmed !== '' && !seenFirstNonEmpty) {
+          seenFirstNonEmpty = true;
+          if (
+            isAssistant &&
+            !isBullet &&
+            !isNumbered &&
+            !trimmed.startsWith('<h') &&
+            trimmed.length <= 120 &&
+            !trimmed.endsWith('.') &&
+            lines.slice(i + 1).some(l => l.trim().length > 0)
+          ) {
+            const headingText = trimmed.replace(/^title\s*:\s*/i, '');
+            resultHtml += `<h4 class="text-sm mb-2 ${headerClass}">${headingText}</h4>`;
+            continue;
+          }
+        }
 
         if (isBullet) {
           if (inOrderedList) {

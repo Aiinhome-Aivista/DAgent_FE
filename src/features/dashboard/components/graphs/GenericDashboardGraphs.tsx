@@ -79,8 +79,29 @@ export const GenericDashboardGraphs = () => {
       value: chart.datasets[0].data[i]
     }));
 
+    const maxLabelLen = data.reduce((max: number, d: any) => Math.max(max, String(d.name ?? '').length), 0);
+    const useIntervalZero = data.length <= 15;
+    const shouldRotate = data.length > 6 || maxLabelLen > 10;
+    const xAxisProps = {
+      dataKey: 'name',
+      axisLine: false,
+      tickLine: false,
+      interval: useIntervalZero ? 0 : ('preserveStartEnd' as const),
+      angle: shouldRotate ? -35 : 0,
+      textAnchor: (shouldRotate ? 'end' : 'middle') as 'end' | 'middle',
+      height: shouldRotate ? 76 : 34,
+      tick: { fontSize: 11, fill: '#64748B', dy: shouldRotate ? 6 : 2 },
+      tickMargin: 6,
+      padding: chart.chart_type === 'line' ? { left: 16, right: 16 } : undefined,
+      tickFormatter: (val: string) => {
+        const str = String(val ?? '');
+        return str.length > 16 ? `${str.slice(0, 15)}…` : str;
+      },
+    };
+    const chartMargin = { top: 8, right: 20, left: shouldRotate ? 14 : 8, bottom: 6 };
+
     return (
-      <div key={index} className="bg-white rounded-xl border border-slate-100 shadow-sm p-4 h-[300px] flex flex-col">
+      <div key={index} className={`bg-white rounded-xl border border-slate-100 shadow-sm p-4 flex flex-col ${shouldRotate ? 'h-[340px]' : 'h-[300px]'}`}>
         <h4 className="font-semibold text-slate-800 text-sm mb-1">{chart.title}</h4>
         <p className="text-xs text-slate-500 mb-4">{chart.description}</p>
         <div className="flex-1 min-h-0 relative">
@@ -104,17 +125,17 @@ export const GenericDashboardGraphs = () => {
                 <Legend />
               </PieChart>
             ) : chart.chart_type === 'line' ? (
-              <LineChart data={data}>
+              <LineChart data={data} margin={chartMargin}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
-                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748B' }} />
+                <XAxis {...xAxisProps} />
                 <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748B' }} />
                 <Tooltip />
                 <Line type="monotone" dataKey="value" stroke="#4F46E5" strokeWidth={2} dot={{ r: 4, fill: '#4F46E5' }} activeDot={{ r: 6 }} />
               </LineChart>
             ) : (
-              <BarChart data={data}>
+              <BarChart data={data} margin={chartMargin}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
-                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748B' }} />
+                <XAxis {...xAxisProps} />
                 <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748B' }} />
                 <Tooltip cursor={{ fill: '#F1F5F9' }} />
                 <Bar dataKey="value" fill="#4F46E5" radius={[4, 4, 0, 0]} />

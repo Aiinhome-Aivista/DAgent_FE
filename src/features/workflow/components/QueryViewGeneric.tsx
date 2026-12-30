@@ -6,6 +6,36 @@ import { DynamicChart } from '../../../features/chat/components/DynamicChart';
 import { useConnectorContext } from '../../../context/ConnectorContext';
 import { Loader2 } from 'lucide-react';
 
+const extractTitleFromContent = (raw: string): { title?: string; content: string } => {
+  const lines = raw.split('\n');
+  const titleLineIndex = lines.findIndex(line => line.toLowerCase().includes('title:'));
+  if (titleLineIndex !== -1) {
+    const match = lines[titleLineIndex].match(/title\s*:\s*(.*)/i);
+    const title = match ? match[1].replace(/\*\*/g, '').replace(/#/g, '').trim() : undefined;
+    lines.splice(titleLineIndex, 1);
+    return { title: title || undefined, content: lines.join('\n').trim() };
+  }
+
+  const firstIdx = lines.findIndex(l => l.trim().length > 0);
+  if (firstIdx !== -1) {
+    const firstLine = lines[firstIdx].trim();
+    const isMarkdownHeading = /^#{1,4}\s+/.test(firstLine);
+    const isShortHeadingLine =
+      firstLine.length <= 120 &&
+      !firstLine.endsWith('.') &&
+      !/^[-*•]\s/.test(firstLine) &&
+      lines.slice(firstIdx + 1).some(l => l.trim().length > 0);
+
+    if (isMarkdownHeading || isShortHeadingLine) {
+      const title = firstLine.replace(/^#+\s*/, '').replace(/\*\*/g, '').trim();
+      lines.splice(firstIdx, 1);
+      return { title: title || undefined, content: lines.join('\n').trim() };
+    }
+  }
+
+  return { content: raw };
+};
+
 interface QueryViewGenericProps {
   sessionId?: string;
   workspaceName?: string;
@@ -144,16 +174,9 @@ export const QueryViewGeneric: React.FC<QueryViewGenericProps> = ({
             }
 
             const lines = extractedContent.split('\n');
-            const titleLineIndex = lines.findIndex(line => line.toLowerCase().includes('title:'));
-            if (titleLineIndex !== -1) {
-              let titleLine = lines[titleLineIndex];
-              const match = titleLine.match(/title\s*:\s*(.*)/i);
-              if (match) {
-                extractedTitle = match[1].replace(/\*\*/g, '').replace(/#/g, '').trim();
-              }
-              lines.splice(titleLineIndex, 1);
-              extractedContent = lines.join('\n').trim();
-            }
+            const extracted = extractTitleFromContent(lines.join('\n'));
+            if (extracted.title) extractedTitle = extracted.title;
+            extractedContent = extracted.content;
           }
         } else {
           rawText = JSON.stringify(connectorResults.report_content);
@@ -202,16 +225,9 @@ export const QueryViewGeneric: React.FC<QueryViewGenericProps> = ({
 
           if (typeof extractedContent === 'string') {
             const lines = extractedContent.split('\n');
-            const titleLineIndex = lines.findIndex(line => line.toLowerCase().includes('title:'));
-            if (titleLineIndex !== -1) {
-              let titleLine = lines[titleLineIndex];
-              const match = titleLine.match(/title\s*:\s*(.*)/i);
-              if (match) {
-                extractedTitle = match[1].replace(/\*\*/g, '').replace(/#/g, '').trim();
-              }
-              lines.splice(titleLineIndex, 1);
-              extractedContent = lines.join('\n').trim();
-            }
+            const extracted = extractTitleFromContent(lines.join('\n'));
+            if (extracted.title) extractedTitle = extracted.title;
+            extractedContent = extracted.content;
           }
         } else {
           if (Array.isArray(parsedJson) && parsedJson.length > 0 && typeof parsedJson[0] === 'object') {
@@ -227,27 +243,16 @@ export const QueryViewGeneric: React.FC<QueryViewGenericProps> = ({
           }
         }
       } catch (e) {
-        const lines = rawText.split('\n');
-        const titleLineIndex = lines.findIndex(line => line.toLowerCase().includes('title:'));
-
-        if (titleLineIndex !== -1) {
-          let titleLine = lines[titleLineIndex];
-          const match = titleLine.match(/title\s*:\s*(.*)/i);
-          if (match) {
-            extractedTitle = match[1].replace(/\*\*/g, '').replace(/#/g, '').trim();
-          }
-          lines.splice(titleLineIndex, 1);
-          extractedContent = lines.join('\n').trim();
-        } else {
-          extractedContent = rawText;
-        }
+        const extracted = extractTitleFromContent(rawText);
+        if (extracted.title) extractedTitle = extracted.title;
+        extractedContent = extracted.content;
       }
     }
 
     if (!extractedTitle && !isNewVisit) {
       try {
         const sessionName = localStorage.getItem('selected_query_session_name');
-        if (sessionName && sessionName !== 'null') {
+        if (sessionName && sessionName !== 'null' && !/^default_/i.test(sessionName.trim())) {
           extractedTitle = sessionName;
         }
       } catch (e) { }
